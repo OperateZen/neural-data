@@ -1,0 +1,35 @@
+name: oz-monitor
+
+# Free scheduler for the OperateZen neural monitor.
+# This repo is PUBLIC, so the job NEVER prints the response body:
+# only the HTTP status and an ok/not-ok verdict appear in the log.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: oz-monitor
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake monitorRun
+        env:
+          MONITOR_SECRET: ${{ secrets.MONITOR_SECRET }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST \
+            'https://sierra-82758889.base44.app/functions/monitorRun' \
+            -H 'Content-Type: application/json' \
+            -d "{\"secret\":\"$MONITOR_SECRET\",\"dry_run\":false}")
+          echo "http=$code"
+          if [ "$code" != "200" ]; then echo "monitor tick FAILED"; exit 1; fi
+          if ! grep -q '"ok":true' /tmp/out.json; then echo "monitor not ok"; exit 1; fi
+          echo "monitor ok"
