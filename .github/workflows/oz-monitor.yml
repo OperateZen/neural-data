@@ -33,3 +33,16 @@ jobs:
           if [ "$code" != "200" ]; then echo "monitor tick FAILED"; exit 1; fi
           if ! grep -q '"ok":true' /tmp/out.json; then echo "monitor not ok"; exit 1; fi
           echo "monitor ok"
+
+      - name: Wake agentBuild (idle agents build, credit-free)
+        env:
+          MONITOR_SECRET: ${{ secrets.MONITOR_SECRET }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -m 60 -o build.json -w '%{http_code}' \
+            -X POST 'https://sierra-82758889.base44.app/functions/agentBuild' \
+            -H 'Content-Type: application/json' \
+            -d "{\"secret\":\"$MONITOR_SECRET\",\"dry_run\":false}")
+          echo "build http=$code"
+          if [ "$code" != "200" ]; then echo "agentBuild failed"; exit 1; fi
+          python3 -c "import json;d=json.load(open('build.json'));print('build ok:',len(d.get('built') or []),'built, msg credits',d.get('message_credits'))"
